@@ -104,6 +104,8 @@ js/store.js           localStorage persistence, defensive reads
 js/audio-store.js     IndexedDB clip storage with in-memory fallback
 js/content.js         phrases, passages, TTS lines — all real text
 js/exports.js         the three payload builders and the JSON download
+js/insights.js         wake ranking, mic verdicts, shortlist, readiness
+js/guide.js           the in-app guide (the honesty contract, readable)
 js/benches/           one module per bench
-tests/scoring.test.mjs
+tests/                scoring, insights, exports, store — plain Node
 ```

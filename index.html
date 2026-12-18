@@ -62,8 +62,11 @@
   <button role="tab" class="bench-tab" id="tab-voice" aria-selected="false" aria-controls="bench-voice" tabindex="-1">
     <span class="bench-num">04</span> Voice Wall <span class="bench-badge" id="badge-voice" hidden></span>
   </button>
+  <button role="tab" class="bench-tab" id="tab-analysis" aria-selected="false" aria-controls="bench-analysis" tabindex="-1">
+    <span class="bench-num">05</span> Analysis <span class="bench-badge" id="badge-analysis" hidden></span>
+  </button>
   <button role="tab" class="bench-tab" id="tab-export" aria-selected="false" aria-controls="bench-export" tabindex="-1">
-    <span class="bench-num">05</span> Export
+    <span class="bench-num">06</span> Export
   </button>
 </nav>
 
@@ -410,6 +413,17 @@
       </div>
       <div id="voice-empty"></div>
     </div>
+  </section>
+
+  <!-- ================================================================
+       ANALYSIS
+       ================================================================ -->
+  <section class="bench" id="bench-analysis" role="tabpanel" aria-labelledby="tab-analysis">
+    <div class="bench-head">
+      <h2><span class="step-tag">BENCH 05</span> Analysis</h2>
+      <p>What the measurements actually mean. This bench reads the other four and turns them into decisions — which phrase to train on, whether the microphone can carry a wake model, which vocabulary is failing, and how close the session is to being importable. Where the evidence is too thin to support a claim, it says that instead of guessing.</p>
+    </div>
+    <div id="analysis-root" class="stack"></div>
   </section>
 
   <!-- ================================================================

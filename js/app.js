@@ -18,8 +18,9 @@ import { createDictationBench } from './benches/dictation.js';
 import { createVoiceBench } from './benches/voice.js';
 import { createExportPanel } from './benches/exports-panel.js';
 import { createDiagnostics } from './benches/diagnostics.js';
+import { createAnalysisBench } from './benches/analysis.js';
 
-const BENCH_IDS = ['wake', 'measure', 'dictation', 'voice', 'export'];
+const BENCH_IDS = ['wake', 'measure', 'dictation', 'voice', 'analysis', 'export'];
 
 const app = {
   caps: null,
@@ -230,6 +231,7 @@ async function boot() {
   app.benches.dictation = createDictationBench(ctx);
   app.benches.voice = createVoiceBench(ctx);
   app.benches.export = createExportPanel(ctx);
+  app.benches.analysis = createAnalysisBench(ctx);
   app.benches.diagnostics = createDiagnostics(ctx);
 
   for (const [name, bench] of Object.entries(app.benches)) {

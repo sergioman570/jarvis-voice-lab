@@ -19,6 +19,7 @@ import { createVoiceBench } from './benches/voice.js';
 import { createExportPanel } from './benches/exports-panel.js';
 import { createDiagnostics } from './benches/diagnostics.js';
 import { createAnalysisBench } from './benches/analysis.js';
+import { openGuide } from './guide.js';
 
 const BENCH_IDS = ['wake', 'measure', 'dictation', 'voice', 'analysis', 'export'];
 
@@ -266,6 +267,10 @@ async function boot() {
 
   el('header-export').addEventListener('click', () => {
     selectBench('export');
+  });
+
+  el('header-guide').addEventListener('click', () => {
+    openGuide();
   });
 
   if (!storageAvailable) {

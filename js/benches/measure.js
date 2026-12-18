@@ -585,8 +585,18 @@ export function createMeasureBench(ctx) {
     }
   }
 
+  /**
+   * Re-read storage. Called on show and after a data wipe.
+   */
+  function hydrate() {
+    state = measureState.load();
+    renderAll();
+    return state;
+  }
+
   return {
     init,
+    hydrate,
     onShow,
     onContext() { renderDevice(); },
     refresh() { renderDevice(); },

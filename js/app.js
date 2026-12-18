@@ -75,6 +75,7 @@ const ctx = {
   },
   notify(event) {
     notifyBenches(event);
+    updateBadges();
   },
   go(target) {
     selectBench(target);
@@ -135,11 +136,28 @@ function selectBench(id) {
   if (bench && typeof bench.onShow === 'function') {
     try { bench.onShow(); } catch (err) { console.error(err); }
   }
+  // Downstream benches read the others' state, so refresh the ones that derive.
+  if (id === 'analysis' || id === 'export') {
+    app.benches[id]?.refresh?.();
+  }
   // Keep the URL honest without triggering a reload.
   try {
     history.replaceState(null, '', `#${id}`);
   } catch { /* file:// may refuse; harmless */ }
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/** Alt/⌥ + 1..6 jumps straight to a bench from anywhere. */
+function wireShortcuts() {
+  document.addEventListener('keydown', (event) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    const index = Number(event.key);
+    if (!Number.isInteger(index) || index < 1 || index > BENCH_IDS.length) return;
+    event.preventDefault();
+    const target = BENCH_IDS[index - 1];
+    selectBench(target);
+    el(`tab-${target}`)?.focus();
+  });
 }
 
 function wireNavigation() {
@@ -241,6 +259,7 @@ async function boot() {
   }
 
   wireNavigation();
+  wireShortcuts();
 
   const hash = (window.location.hash || '').replace('#', '');
   selectBench(BENCH_IDS.includes(hash) ? hash : 'wake');
@@ -277,6 +296,17 @@ async function boot() {
     // Stated once, here, so every bench does not repeat it.
     console.info('[JARVIS VOICE LAB] Speech recognition unavailable:', app.caps.asr.reason);
   }
+
+  // Any uncaught error becomes visible: a silent failure in a measuring tool is
+  // the worst possible outcome, because it looks like a measurement of nothing.
+  window.addEventListener('error', (event) => {
+    console.error(event.error || event.message);
+    toast('Something failed in the background. The numbers already shown are unaffected.', 'bad', { duration: 6000 });
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    console.error(event.reason);
+    toast('A background task failed. Nothing was recorded from it.', 'warn', { duration: 6000 });
+  });
 
   // Let the export panel notice new data as benches change.
   window.addEventListener('beforeunload', () => {

@@ -128,7 +128,9 @@
         <div class="panel">
           <h3>Attempt log <span class="h3-note" id="wake-log-note"></span></h3>
           <div id="wake-log"></div>
+          <div id="wake-hand-add" class="stack-sm" style="margin-top: 12px"></div>
           <div class="btn-row" style="margin-top: 12px">
+            <button type="button" class="btn btn-sm btn-ghost" id="wake-manual-add">Log an attempt by hand</button>
             <button type="button" class="btn btn-sm btn-ghost" id="wake-clear">Clear attempts</button>
           </div>
         </div>
@@ -397,6 +399,16 @@
         <div class="field" style="flex: 1 1 220px">
           <label for="voice-custom-line">Custom line</label>
           <input type="text" id="voice-custom-line" placeholder="A line you want JARVIS to say" maxlength="220" autocomplete="off">
+        </div>
+      </div>
+      <div class="wall-controls" style="margin-top: 12px">
+        <div class="field" style="flex: 0 1 180px">
+          <label for="voice-lang-filter">Language</label>
+          <select id="voice-lang-filter"><option value="">All languages</option></select>
+        </div>
+        <div class="field" style="flex: 1 1 220px">
+          <label for="voice-search">Find a voice</label>
+          <input type="search" id="voice-search" placeholder="Search by name" autocomplete="off" spellcheck="false">
         </div>
       </div>
       <div class="btn-row" style="margin-top: 12px">

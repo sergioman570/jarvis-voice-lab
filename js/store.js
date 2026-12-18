@@ -102,6 +102,10 @@ export const wakeState = {
       autoUnavailableReason: typeof s.autoUnavailableReason === 'string' ? s.autoUnavailableReason : null,
       // True only when the last automatic scoring genuinely ran on-device.
       onDevice: s.onDevice === true,
+      // The phrase you were last rehearsing, so a reload returns you to it.
+      phrase: s.phrase && typeof s.phrase === 'object' && typeof s.phrase.text === 'string' && s.phrase.text.trim()
+        ? { id: String(s.phrase.id || 'custom'), text: s.phrase.text.slice(0, 80), custom: s.phrase.custom === true }
+        : null,
     };
   },
   save(next) {

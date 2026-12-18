@@ -38,6 +38,8 @@ export function createVoiceBench(ctx) {
     pitch: el('voice-pitch'),
     pitchOut: el('voice-pitch-out'),
     custom: el('voice-custom-line'),
+    langFilter: el('voice-lang-filter'),
+    search: el('voice-search'),
     stopAll: el('voice-stop-all'),
     rescan: el('voice-rescan'),
     clear: el('voice-clear'),
@@ -120,9 +122,39 @@ export function createVoiceBench(ctx) {
 
   /* ---------------- wall rendering ---------------- */
 
+  /** Voices that pass the language and name filters. */
+  function visibleVoices() {
+    const lang = nodes.langFilter ? nodes.langFilter.value : '';
+    const query = nodes.search ? nodes.search.value.trim().toLowerCase() : '';
+    return voices.filter((v) => {
+      if (lang && v.lang !== lang) return false;
+      if (query && !v.name.toLowerCase().includes(query) && !v.lang.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }
+
+  function renderLangFilter() {
+    if (!nodes.langFilter) return;
+    const current = nodes.langFilter.value;
+    const langs = [...new Set(voices.map((v) => v.lang).filter(Boolean))].sort();
+    nodes.langFilter.innerHTML = '<option value="">All languages</option>';
+    for (const lang of langs) {
+      const count = voices.filter((v) => v.lang === lang).length;
+      const opt = document.createElement('option');
+      opt.value = lang;
+      opt.textContent = `${lang} (${count})`;
+      nodes.langFilter.append(opt);
+    }
+    nodes.langFilter.value = langs.includes(current) ? current : '';
+  }
+
   function render() {
     renderNotice();
-    nodes.countNote.textContent = voices.length ? `${voices.length} voices` : 'no voices yet';
+    renderLangFilter();
+    const shown = visibleVoices();
+    nodes.countNote.textContent = voices.length
+      ? (shown.length === voices.length ? `${voices.length} voices` : `${shown.length} of ${voices.length} voices`)
+      : 'no voices yet';
     nodes.wall.innerHTML = '';
     nodes.empty.innerHTML = '';
 
@@ -134,6 +166,10 @@ export function createVoiceBench(ctx) {
     const allLines = lines();
     if (!voices.length) {
       nodes.empty.innerHTML = `<div class="empty-state"><div class="empty-title">No voices to show</div>Tap Rescan voices. If it stays empty, this browser has no speech voices installed.</div>`;
+      return;
+    }
+    if (!shown.length) {
+      nodes.empty.innerHTML = `<div class="empty-state"><div class="empty-title">No voice matches that filter</div>Clear the language filter or the search box to see all ${voices.length} voices.</div>`;
       return;
     }
 
@@ -149,7 +185,7 @@ export function createVoiceBench(ctx) {
       nodes.wall.append(head);
     }
 
-    for (const voice of voices) {
+    for (const voice of shown) {
       const failed = state.failed[voice.name];
       const avg = averageFor(voice.name);
       const head = h('div', {
@@ -419,6 +455,9 @@ export function createVoiceBench(ctx) {
       render();
     }, 320));
 
+    nodes.langFilter?.addEventListener('change', render);
+    nodes.search?.addEventListener('input', debounce(render, 120));
+
     nodes.stopAll.addEventListener('click', () => {
       stopSpeaking();
       toast('Stopped.', 'info');
@@ -463,8 +502,19 @@ export function createVoiceBench(ctx) {
     render();
   }
 
+  /**
+   * Re-read storage. Called on show and after a data wipe, so a session written
+   * by another tab — or restored after this bench booted — is never invisible.
+   */
+  function hydrate() {
+    const next = voiceState.load();
+    state = next;
+    return state;
+  }
+
   return {
     init,
+    hydrate,
     onShow() {
       if (ctx.caps?.tts?.available && !voices.length) loadVoices();
       render();

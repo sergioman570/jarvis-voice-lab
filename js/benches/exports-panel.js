@@ -133,6 +133,34 @@ export function createExportPanel(ctx) {
       toast(`Downloaded ${fresh.filename}.`, 'ok');
     });
     wrap.append(btn);
+
+    // Copy instead of download, for pasting straight into a build chat.
+    const copyBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, 'Copy JSON');
+    copyBtn.addEventListener('click', async () => {
+      const fresh = buildAll()[id];
+      if (!fresh.ok) { toast(fresh.reason, 'warn'); return; }
+      const text = `${JSON.stringify(fresh.payload, null, 2)}\n`;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`Copied ${fresh.filename} to the clipboard.`, 'ok');
+      } catch {
+        // Non-secure contexts and some browsers refuse the clipboard API.
+        try {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.append(area);
+          area.select();
+          const ok = document.execCommand('copy');
+          area.remove();
+          toast(ok ? `Copied ${fresh.filename} to the clipboard.` : 'Copy failed — use Download instead.', ok ? 'ok' : 'warn');
+        } catch {
+          toast('Copy failed — use Download instead.', 'warn');
+        }
+      }
+    });
+    wrap.append(copyBtn);
     return wrap;
   }
 

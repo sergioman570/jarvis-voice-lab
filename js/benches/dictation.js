@@ -425,8 +425,19 @@ export function createDictationBench(ctx) {
     });
   }
 
+  /**
+   * Re-read storage. Called on show and after a data wipe, so a session written
+   * by another tab — or restored after this bench booted — is never invisible.
+   */
+  function hydrate() {
+    const next = dictationState.load();
+    state = next;
+    return state;
+  }
+
   return {
-    onShow() { renderNotice(); },
+    hydrate,
+    onShow() { hydrate(); renderPassages(); renderSummary(); },
     onContext() { renderNotice(); },
     refresh() { renderPassages(); renderSummary(); },
     count() { return Object.keys(state.best).length; },

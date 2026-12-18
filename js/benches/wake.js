@@ -20,7 +20,8 @@ const MAX_ATTEMPTS = 300;
 
 export function createWakeBench(ctx) {
   let state = wakeState.load();
-  let selectedPhrase = { id: WAKE_PHRASES[0].id, text: WAKE_PHRASES[0].text, custom: false };
+  let selectedPhrase = state.phrase
+    || { id: WAKE_PHRASES[0].id, text: WAKE_PHRASES[0].text, custom: false };
   let recording = null;         // { controller, recognizer, startedAt, raf }
   let pendingAttempt = null;    // { clipId, blobUrl, durationMs, mode, ... }
   let phase = 'idle';           // idle | recording | scoring | manual | saving
@@ -46,6 +47,8 @@ export function createWakeBench(ctx) {
     quick: el('wake-quick'),
     device: el('wake-device'),
     next: el('wake-next'),
+    handAdd: el('wake-hand-add'),
+    manualAdd: el('wake-manual-add'),
     notice: el('wake-mode-notice'),
     attemptCount: el('wake-attempt-count'),
     difficult: el('wake-difficult'),
@@ -104,6 +107,8 @@ export function createWakeBench(ctx) {
       return;
     }
     selectedPhrase = next;
+    state.phrase = next;
+    wakeState.save(state);
     nodes.padPhrase.textContent = next.text;
     nodes.padPhrase.dataset.custom = String(Boolean(next.custom));
     renderPhrases();
@@ -149,12 +154,19 @@ export function createWakeBench(ctx) {
     }
 
     if (state.mode === 'auto') {
-      const engineText = state.onDevice
-        ? 'Scored on this device by the browser\'s on-device recogniser.'
-        : 'Scored by the browser\'s speech recogniser. Note: this engine may process audio off-device — the bench tells you rather than pretending it is local.';
+      // The stored on-device flag describes the LAST attempt. When this browser
+      // has no recogniser at all right now, a stored "on-device" claim would be
+      // a stale claim about a different environment, so it is not repeated.
+      const canRunNow = Boolean(asr?.available);
+      const onDevice = canRunNow && state.onDevice;
+      const engineText = !canRunNow
+        ? 'Automatic attempts are already recorded, but this browser has no recogniser right now, so new attempts will be scored manually.'
+        : onDevice
+          ? 'Scored on this device by the browser\'s on-device recogniser.'
+          : 'Scored by the browser\'s speech recogniser. Note: this engine may process audio off-device — the bench tells you rather than pretending it is local.';
       nodes.notice.append(notice({
-        tone: state.onDevice ? 'ok' : 'neutral',
-        title: state.onDevice ? 'AUTOMATIC SCORING · ON-DEVICE' : 'AUTOMATIC SCORING',
+        tone: onDevice ? 'ok' : canRunNow ? 'neutral' : 'warn',
+        title: onDevice ? 'AUTOMATIC SCORING · ON-DEVICE' : 'AUTOMATIC SCORING',
         body: `${esc(engineText)} You can override any result with manual scoring if the recogniser clearly misheard you.`,
         action: { label: 'Switch to manual scoring', onClick: () => switchMode('manual') },
       }));
@@ -218,6 +230,63 @@ export function createWakeBench(ctx) {
 
   function normalisePhrase(text) {
     return String(text || '').trim().toLowerCase().replace(/[.,!?]+$/g, '');
+  }
+
+  /* ---------------- hand-logged attempt (no microphone) ---------------- */
+
+  /**
+   * A wake rehearsal is still a rehearsal when the machine has no microphone.
+   * You say the phrase out loud and mark what you heard — this records that
+   * with no clip and mode "manual", so the session table and the fixture pack
+   * are complete on a machine that cannot record.
+   */
+  function openHandLog() {
+    nodes.handAdd.innerHTML = '';
+    const wrap = h('div', { class: 'manual-score' });
+    wrap.innerHTML = `<span style="color: var(--warn)">${ICONS.info}</span>
+      <div class="small" style="flex: 1 1 200px">
+        <strong style="display: block; color: var(--text)">Log “${esc(selectedPhrase.text)}” by hand</strong>
+        Say it out loud, then mark what happened. No audio is stored; the record is saved as manual with no clip.
+      </div>`;
+
+    const row = h('div', { class: 'btn-row' });
+    const choices = [
+      { verdict: 'match', label: 'Heard it' },
+      { verdict: 'near', label: 'Nearly' },
+      { verdict: 'miss', label: 'Missed' },
+    ];
+    for (const choice of choices) {
+      const btn = h('button', { type: 'button', class: `btn btn-sm ${choice.verdict === 'match' ? 'btn-primary' : 'btn-ghost'}` }, choice.label);
+      btn.addEventListener('click', () => {
+        pendingAttempt = { clipId: null, durationMs: 0, persisted: false, mimeType: null };
+        const attempt = buildAttempt({
+          verdict: choice.verdict,
+          mode: 'manual',
+          recognised: null,
+          similarity: null,
+          latencyMs: null,
+          transcripts: [],
+          durationMs: 0,
+        });
+        commitAttempt(attempt);
+        toast(`Attempt ${attempt.attemptNumber} logged by hand.`, choice.verdict === 'miss' ? 'warn' : 'ok');
+        nodes.handAdd.innerHTML = '';
+      });
+      row.append(btn);
+    }
+    const cancel = h('button', { type: 'button', class: 'btn btn-sm btn-ghost' }, 'Cancel');
+    cancel.addEventListener('click', () => { nodes.handAdd.innerHTML = ''; });
+    row.append(cancel);
+
+    wrap.append(row);
+    nodes.handAdd.append(wrap);
+    if (!state.mode) {
+      // A hand-logged attempt is manual by definition: say so once.
+      state.mode = 'manual';
+      state.autoUnavailableReason = 'Hand-logged attempts are marked by ear.';
+      wakeState.save(state);
+      renderModeNotice();
+    }
   }
 
   /* ---------------- summary + log ---------------- */
@@ -847,6 +916,11 @@ export function createWakeBench(ctx) {
       }
     });
 
+    if (selectedPhrase.custom) {
+      nodes.custom.value = selectedPhrase.text;
+      nodes.customHint.textContent = `Target: “${selectedPhrase.text}”`;
+    }
+
     nodes.custom.addEventListener('input', () => {
       const text = nodes.custom.value.trim();
       if (!text) {
@@ -865,6 +939,14 @@ export function createWakeBench(ctx) {
       else startAttempt();
     });
     nodes.stopBtn.addEventListener('click', stopAttempt);
+
+    nodes.manualAdd.addEventListener('click', () => {
+      if (phase === 'recording' || phase === 'scoring') {
+        toast('Finish the current attempt first.', 'warn');
+        return;
+      }
+      openHandLog();
+    });
 
     nodes.clearBtn.addEventListener('click', async () => {
       if (!state.attempts.length) {
@@ -885,8 +967,19 @@ export function createWakeBench(ctx) {
     refreshAll();
   }
 
+  /**
+   * Re-read storage. Called on show and after a data wipe, so a session written
+   * by another tab — or restored after this bench booted — is never invisible.
+   */
+  function hydrate() {
+    const next = wakeState.load();
+    state = next;
+    return state;
+  }
+
   return {
-    onShow() { renderDevice(); },
+    hydrate,
+    onShow() { hydrate(); refreshAll(); },
     onContext() { renderDevice(); },
     refresh: refreshAll,
     count() {

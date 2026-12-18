@@ -78,11 +78,17 @@ voices that failed to speak (recorded, not silently dropped).
 
 ## Tests
 
-The scoring core is dependency-free and tested:
+The pure layers are dependency-free and tested in plain Node — no framework,
+no install:
 
 ```sh
-node tests/scoring.test.mjs
+node tests/scoring.test.mjs    # normalisation, WER, alignment, levels, confidence
+node tests/insights.test.mjs   # wake ranking, mic verdicts, shortlist, readiness
+node tests/exports.test.mjs    # the three payloads, their guards and units
+node tests/store.test.mjs      # corrupt JSON, quota, junk records, clamping
 ```
+
+All four suites must pass before a change is worth keeping.
 
 ## Structure
 

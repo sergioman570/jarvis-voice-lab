@@ -345,7 +345,7 @@ export function createDictationBench(ctx) {
     const wrap = h('div', { class: 'table-wrap' });
     wrap.innerHTML = `
       <table>
-        <thead><tr><th>Passage</th><th class="num">Best WER</th><th>Mode</th><th class="num">When</th></tr></thead>
+        <thead><tr><th>Passage</th><th class="num">Best WER</th><th>Mode</th><th class="num">When</th><th></th></tr></thead>
         <tbody>
           ${rows.map(({ passage, best }) => {
             const band = best.wer <= 0.1 ? 'ok' : best.wer <= 0.3 ? 'warn' : 'bad';
@@ -354,10 +354,29 @@ export function createDictationBench(ctx) {
               <td class="num"><span class="chip" data-tone="${band}">${formatWer(best.wer)}</span></td>
               <td><span class="chip" data-tone="${best.mode === 'auto' ? 'ok' : 'warn'}">${best.mode.toUpperCase()}</span></td>
               <td class="num mute tiny">${esc(formatTime(best.at))}</td>
+              <td><button type="button" class="play-btn" data-reset-passage="${esc(passage.id)}" title="Forget this passage's best and its attempts">${ICONS.trash}</button></td>
             </tr>`;
           }).join('')}
         </tbody>
       </table>`;
+
+    wrap.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-reset-passage]');
+      if (!btn) return;
+      const id = btn.dataset.resetPassage;
+      delete state.best[id];
+      state.results = state.results.filter((r) => r.passageId !== id);
+      dictationState.save(state);
+      if (lastResult && lastResult.record.passageId === id) {
+        lastResult = null;
+        nodes.result.innerHTML = '';
+      }
+      renderPassages();
+      renderSummary();
+      ctx.notify('dictation-updated');
+      toast('Passage reset. Its attempts will no longer export.', 'ok');
+    });
+
     nodes.summary.innerHTML = '';
     nodes.summary.append(wrap);
   }

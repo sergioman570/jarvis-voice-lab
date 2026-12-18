@@ -117,9 +117,21 @@ export function createWakeBench(ctx) {
 
   /* ---------------- conditions ---------------- */
 
+  /**
+   * The "difficult conditions" toggle owns whether an attempt is labelled
+   * normal or not. Turning it on reveals the two honest test modes Sam needs —
+   * TV in the background, and across the room. The bench only labels; Sam
+   * positions himself.
+   */
   function renderConditions() {
+    const difficult = state.condition !== 'normal';
+    nodes.difficult.checked = difficult;
+
     nodes.condition.innerHTML = '';
-    for (const condition of CONDITIONS) {
+    nodes.condition.classList.toggle('hidden', !difficult);
+    if (!difficult) return;
+
+    for (const condition of CONDITIONS.filter((c) => c.id !== 'normal')) {
       const btn = h('button', {
         type: 'button',
         'aria-pressed': String(state.condition === condition.id),
@@ -128,6 +140,8 @@ export function createWakeBench(ctx) {
           state.condition = condition.id;
           wakeState.save(state);
           renderConditions();
+          renderPad();
+          toast(`Next attempts are labelled “${condition.label}”.`, 'info');
         },
       }, condition.label);
       nodes.condition.append(btn);
@@ -318,7 +332,7 @@ export function createWakeBench(ctx) {
     table.innerHTML = `
       <table>
         <thead><tr>
-          <th>Phrase</th><th class="num">Tries</th><th class="num">Heard</th><th class="num">Rate</th><th class="num">Confidence floor</th><th class="num">Manual</th>
+          <th>Phrase</th><th class="num">Tries</th><th class="num">Heard</th><th class="num">Rate</th><th class="num">Confidence floor</th><th class="num">Manual</th><th></th>
         </tr></thead>
         <tbody>
           ${rows.map((r) => `
@@ -329,9 +343,22 @@ export function createWakeBench(ctx) {
               <td class="num"><span class="mono" style="color: var(--cyan); font-weight: 700">${percent(r.ci.rate)}</span></td>
               <td class="num"><span class="mono mute" title="95% Wilson lower bound — the rate you can actually defend">${percent(r.ci.low)}</span></td>
               <td class="num mute">${r.manual ? `${r.manual}` : '—'}</td>
+              <td><button type="button" class="play-btn" data-clear-phrase="${esc(r.phrase)}" title="Remove every attempt on this phrase">${ICONS.trash}</button></td>
             </tr>`).join('')}
         </tbody>
       </table>`;
+
+    table.addEventListener('click', async (event) => {
+      const btn = event.target.closest('[data-clear-phrase]');
+      if (!btn) return;
+      const phrase = btn.dataset.clearPhrase;
+      const doomed = state.attempts.filter((a) => a.phrase === phrase);
+      for (const attempt of doomed) if (attempt.clipId) await deleteClip(attempt.clipId);
+      state.attempts = state.attempts.filter((a) => a.phrase !== phrase);
+      wakeState.save(state);
+      refreshAll();
+      toast(`Cleared ${doomed.length} attempt${doomed.length === 1 ? '' : 's'} on “${phrase}”.`, 'ok');
+    });
     nodes.summary.innerHTML = '';
     nodes.summary.append(table);
 
@@ -906,13 +933,14 @@ export function createWakeBench(ctx) {
     renderPhrases();
     renderConditions();
     renderPad();
-    nodes.difficult.checked = state.condition !== 'normal';
     nodes.difficult.addEventListener('change', () => {
       state.condition = nodes.difficult.checked ? 'tv' : 'normal';
       wakeState.save(state);
       renderConditions();
       if (state.condition !== 'normal') {
-        toast(`Attempts will be labelled "${conditionLabel(state.condition)}".`, 'info');
+        toast(`Attempts will be labelled “${conditionLabel(state.condition)}”.`, 'info');
+      } else {
+        toast('Back to normal conditions.', 'info');
       }
     });
 

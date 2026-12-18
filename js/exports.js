@@ -108,7 +108,7 @@ export function buildMeasurements(measure, micInfo, caps) {
       samples: measure.latencySamples?.length ? measure.latencySamples.map(round1) : null,
       capturedAt: measure.latencyAt,
       isEstimate: true,
-      method: 'Clap test: onset-to-detection offset measured in the browser audio graph. Includes analysis hop and buffering. Not a physical acoustic latency.',
+      method: 'Estimate from the clap test: onset-to-detection offset measured in the browser audio graph. Includes the analysis hop and buffering. It is not a physical acoustic latency.',
     },
     capabilities: {
       micApi: caps?.mic?.available ?? false,

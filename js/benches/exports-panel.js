@@ -9,6 +9,7 @@
 
 import { buildMeasurements, buildFixtures, buildVoicePicks, downloadJson, byteSize, formatBytes, EXPORT_KINDS } from '../exports.js';
 import { PASSAGES } from '../content.js';
+import { readiness } from '../insights.js';
 import { el, h, toast, esc, formatTime, fixed, ICONS, confirmModal } from '../ui.js';
 import { clearAll } from '../store.js';
 import { clearClips } from '../audio-store.js';
@@ -231,6 +232,20 @@ export function createExportPanel(ctx) {
       ['Sample rate', p.device.sampleRate == null ? 'not reported' : `${p.device.sampleRate} Hz`],
       ['Units', 'dBFS — relative, not dB SPL'],
     ];
+    const wakeData = ctx.benchData?.wake?.() || { attempts: [] };
+    const dictData = ctx.benchData?.dictation?.() || { best: {} };
+    const voiceData = ctx.benchData?.voice?.() || { ratings: {} };
+    const byPhrase = new Map();
+    for (const a of wakeData.attempts || []) byPhrase.set(a.phrase, (byPhrase.get(a.phrase) || 0) + 1);
+    const ready = readiness({
+      wakeCount: (wakeData.attempts || []).length,
+      phrasesWithEvidence: [...byPhrase.values()].filter((n) => n >= 5).length,
+      measure: ctx.benchData?.measure?.() || {},
+      passagesScored: Object.keys(dictData.best || {}).length,
+      voicesRated: Object.keys(voiceData.ratings || {}).filter((v) => Object.keys(voiceData.ratings[v]).length).length,
+      hasLatency: (ctx.benchData?.measure?.() || {}).latencyMs != null,
+    });
+
     nodes.report.innerHTML = `
       <div class="report-head">
         <span class="rt">Measurement report</span>
@@ -241,7 +256,8 @@ export function createExportPanel(ctx) {
       <div class="report-body">
         ${rows.map(([k, v]) => `<div class="report-row"><span class="rk">${esc(k)}</span><span class="rv">${esc(v)}</span></div>`).join('')}
       </div>
-      <div class="report-foot">${esc(p.units.levelNote)}</div>`;
+      <div class="report-row"><span class="rk">Import readiness (all benches)</span><span class="rv">${ready.score}% ${esc(ready.label)}</span></div>
+      <div class="report-foot">${esc(p.units.levelNote)} ${esc(ready.summary)}</div>`;
   }
 
   /* ---------------- export all ---------------- */

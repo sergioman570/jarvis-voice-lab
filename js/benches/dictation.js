@@ -36,6 +36,7 @@ export function createDictationBench(ctx) {
     record: el('dict-record'),
     readBtn: el('dict-read'),
     stopBtn: el('dict-stop'),
+    nextBtn: el('dict-next'),
     status: el('dict-status'),
     manual: el('dict-manual'),
     manualText: el('dict-manual-text'),
@@ -112,6 +113,7 @@ export function createDictationBench(ctx) {
     renderTarget();
     nodes.result.innerHTML = '';
     nodes.manual.classList.add('hidden');
+    nodes.nextBtn.hidden = true;
     lastResult = null;
     nodes.status.textContent = 'Ready';
   }
@@ -227,6 +229,7 @@ export function createDictationBench(ctx) {
 
     lastResult = { record, scored, passage, isBest, onDeviceWord: recognitionResult?.onDevice };
     renderResult(lastResult);
+    nodes.nextBtn.hidden = PASSAGES.length < 2;
     renderPassages();
     renderSummary();
     ctx.notify('dictation-updated');
@@ -416,6 +419,11 @@ export function createDictationBench(ctx) {
       }, 1400);
     });
     nodes.readBtn.addEventListener('click', readAloud);
+    nodes.nextBtn.addEventListener('click', () => {
+      const index = PASSAGES.findIndex((p) => p.id === currentId);
+      const next = PASSAGES[(index + 1) % PASSAGES.length];
+      if (next) selectPassage(next.id);
+    });
     nodes.manualScore.addEventListener('click', submitManual);
     nodes.manualText.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {

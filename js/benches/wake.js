@@ -332,18 +332,17 @@ export function createWakeBench(ctx) {
     table.innerHTML = `
       <table>
         <thead><tr>
-          <th>Phrase</th><th class="num">Tries</th><th class="num">Heard</th><th class="num">Rate</th><th class="num">Confidence floor</th><th class="num">Manual</th><th></th>
+          <th>Phrase</th><th class="num">Tries</th><th class="num">Heard</th><th class="num">Rate</th><th class="num">Floor</th><th></th>
         </tr></thead>
         <tbody>
           ${rows.map((r) => `
             <tr>
-              <td>${esc(r.phrase)}</td>
+              <td>${esc(r.phrase)}${r.manual ? ` <span class="tiny mute">(${r.manual} manual)</span>` : ''}</td>
               <td class="num">${r.attempts.length}</td>
               <td class="num">${r.hits}${r.nears ? ` <span class="mute tiny">+${r.nears} near</span>` : ''}</td>
               <td class="num"><span class="mono" style="color: var(--cyan); font-weight: 700">${percent(r.ci.rate)}</span></td>
               <td class="num"><span class="mono mute" title="95% Wilson lower bound — the rate you can actually defend">${percent(r.ci.low)}</span></td>
-              <td class="num mute">${r.manual ? `${r.manual}` : '—'}</td>
-              <td><button type="button" class="play-btn" data-clear-phrase="${esc(r.phrase)}" title="Remove every attempt on this phrase">${ICONS.trash}</button></td>
+              <td style="width: 1%"><button type="button" class="play-btn" data-clear-phrase="${esc(r.phrase)}" title="Remove every attempt on this phrase" aria-label="Remove every attempt on ${esc(r.phrase)}">${ICONS.trash}</button></td>
             </tr>`).join('')}
         </tbody>
       </table>`;

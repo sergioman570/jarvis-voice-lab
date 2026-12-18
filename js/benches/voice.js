@@ -59,7 +59,7 @@ export function createVoiceBench(ctx) {
     const tts = ctx.caps?.tts;
     if (!tts?.available) {
       nodes.notice.append(notice('bad', 'NO SPEECH SYNTHESIS',
-        `${tts?.reason || 'This browser cannot speak.'} The voice wall needs speechSynthesis, so it cannot run here. Nothing is faked in its place.`));
+        `${tts?.reason || 'This browser cannot speak.'} Nothing is faked in its place: the wall needs a speaking browser, so here it says so instead.`));
       return;
     }
     if (!voices.length) {
@@ -344,28 +344,30 @@ export function createVoiceBench(ctx) {
     utterance.rate = state.rate;
     utterance.pitch = state.pitch;
 
-    speaking = { voice: voiceName, lineId, utterance, started: false };
+    const session = { voice: voiceName, lineId, utterance, started: false, failed: false };
+    speaking = session;
 
     // Fail fast: speechSynthesis can accept a speak() and never emit anything.
+    // This is the only way a voice gets marked failed — it is not a guess
+    // from a slow start.
     pendingStart = setTimeout(() => {
-      if (speaking && !speaking.started) {
+      if (speaking === session && !session.started) {
+        session.failed = true;
         markFailed(voiceName, 'No audio started within 1.8 s');
         stopSpeaking();
       }
     }, START_TIMEOUT_MS);
 
     watchdog = setTimeout(() => {
-      if (speaking) {
+      if (speaking === session) {
         toast(`${voiceName} never finished speaking — stopped.`, 'warn');
         stopSpeaking();
       }
     }, WATCHDOG_MS);
 
     utterance.onstart = () => {
-      if (!speaking) return;
-      speaking.started = true;
+      session.started = true;
       if (pendingStart) { clearTimeout(pendingStart); pendingStart = null; }
-      // A voice that speaks is not failed, even if it once was.
       if (state.failed[voiceName]) {
         delete state.failed[voiceName];
         voiceState.save(state);
@@ -374,9 +376,20 @@ export function createVoiceBench(ctx) {
     };
 
     utterance.onend = () => {
-      if (speaking && speaking.voice === voiceName) {
+      // An utterance that finished is proof it spoke. Some engines never fire
+      // onstart, so a start timeout is not taken as a failure once it ends.
+      if (speaking === session) {
+        if (session.failed && state.failed[voiceName]) {
+          delete state.failed[voiceName];
+          voiceState.save(state);
+        }
         clearTimers();
         speaking = null;
+        render();
+      } else if (session.failed && state.failed[voiceName]) {
+        // It did speak, just after the timeout: un-mark it.
+        delete state.failed[voiceName];
+        voiceState.save(state);
         render();
       }
     };
@@ -384,9 +397,7 @@ export function createVoiceBench(ctx) {
     utterance.onerror = (event) => {
       const reason = event && event.error ? event.error : 'unknown error';
       if (event && (event.error === 'interrupted' || event.error === 'canceled')) {
-        clearTimers();
-        speaking = null;
-        render();
+        if (speaking === session) { clearTimers(); speaking = null; render(); }
         return;
       }
       markFailed(voiceName, `Speech error: ${reason}`);
